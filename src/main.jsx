@@ -328,21 +328,6 @@ function isPrimaryAdminEmail(email) {
   return normalizeMemberEmail(email) === normalizeMemberEmail(PRIMARY_ADMIN_EMAIL);
 }
 
-async function sendSignupWelcomeEmail(record) {
-  try {
-    const response = await fetch(resolveApiUrl("/api/members/welcome"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: record.email, name: record.name }),
-      signal: AbortSignal.timeout(15000),
-    });
-    const payload = await response.json().catch(() => ({}));
-    return { ok: response.ok, message: String(payload.message || "") };
-  } catch {
-    return { ok: false, message: "" };
-  }
-}
-
 function formatNoticeDate(value = new Date()) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return String(value || "");
@@ -4946,9 +4931,6 @@ function App() {
         pushAppHistory(record.role === "admin" ? "admin" : "mypage");
         setView(record.role === "admin" ? "admin" : "mypage");
         showToast("회원가입이 완료되었습니다.");
-        void sendSignupWelcomeEmail(record).then((welcome) => {
-          if (welcome.ok) showToast("입력하신 이메일로 환영 메일을 보냈습니다.");
-        });
         return;
       }
 

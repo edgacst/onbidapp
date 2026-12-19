@@ -14,6 +14,7 @@ import {
   pruneExpiredSessions,
   updateMemberFields,
 } from "./db.js";
+import { isMailConfigured, sendWelcomeEmail } from "./send-mail.js";
 
 const router = Router();
 const SESSION_TTL_DAYS = Number(process.env.SESSION_TTL_DAYS || 30);
@@ -29,7 +30,7 @@ function requireAuth(req, res, next) {
   pruneExpiredSessions();
   const token = readBearerToken(req);
   const session = getSession(token);
-  if (!session?.member) {
+  if (session?.member?.status !== "active") {
     res.status(401).json({ ok: false, message: "로그인이 필요합니다." });
     return;
   }
@@ -132,6 +133,10 @@ router.post("/signup", async (req, res) => {
   const member = insertMember({ email, name, passwordHash, role });
   const token = createSession(member.id, SESSION_TTL_DAYS);
   res.status(201).json(authPayload(member, token));
+  // Only the just-registered address gets mail; there is no public send endpoint.
+  if (isMailConfigured()) {
+    sendWelcomeEmail({ email: member.email, name: member.name }).catch((err) => console.error("[welcome-mail]", err?.message || err));
+  }
 });
 
 router.post("/login", async (req, res) => {

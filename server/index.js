@@ -7,7 +7,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import authRoutes, { seedPrimaryAdmin } from "./auth-routes.js";
 import { getDatabasePath, initDatabase } from "./db.js";
 import { loadEnvFiles } from "./load-env.js";
-import { isMailConfigured, sendWelcomeEmail } from "./send-mail.js";
+import { isMailConfigured } from "./send-mail.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 loadEnvFiles(root);
@@ -52,26 +52,6 @@ await initDatabase();
 await seedPrimaryAdmin();
 
 app.use("/api/auth", authRoutes);
-
-app.post("/api/members/welcome", async (req, res) => {
-  const email = String(req.body?.email || "").trim().toLowerCase();
-  const name = String(req.body?.name || "").trim() || email.split("@")[0] || "회원";
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    res.status(400).json({ ok: false, message: "유효한 이메일이 필요합니다." });
-    return;
-  }
-  if (!isMailConfigured()) {
-    res.status(503).json({ ok: false, message: "메일 서버가 설정되지 않았습니다." });
-    return;
-  }
-  try {
-    await sendWelcomeEmail({ email, name });
-    res.json({ ok: true, message: "환영 메일을 발송했습니다." });
-  } catch (err) {
-    console.error("[welcome-mail]", err?.message || err);
-    res.status(500).json({ ok: false, message: "환영 메일 발송에 실패했습니다." });
-  }
-});
 
 function createSafeProxy(label, options) {
   return createProxyMiddleware({
