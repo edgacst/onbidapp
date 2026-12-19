@@ -2,6 +2,7 @@
   "name": "onbid-auction-app",
   "type": "module",
   "scripts": {
+    "test": "node --test server/auth.test.mjs",
     "dev": "vite --host 0.0.0.0",
     "dev:phone": "node scripts/dev-phone.mjs",
     "phone": "node scripts/phone-connect.mjs",

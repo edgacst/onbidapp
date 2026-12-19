@@ -71,7 +71,11 @@ function createSafeProxy(label, options) {
 }
 
 app.use("/onbid-api", (req, res, next) => {
-  if (req.method !== "GET") return next();
+  // Only the Onbid public-data service; the service key must not be usable for other APIs.
+  if (req.method !== "GET" || !/^\/B010003\/[A-Za-z0-9._/-]+$/.test(req.path)) {
+    res.status(400).json({ ok: false, message: "허용되지 않은 공매 API 경로입니다." });
+    return;
+  }
   const key = apiCacheKey(req.originalUrl);
   const hit = apiResponseCache.get(key);
   if (hit && Date.now() - hit.at < API_CACHE_TTL_MS) {

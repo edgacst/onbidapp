@@ -13,7 +13,10 @@ let db;
 function persistDatabase() {
   const data = db.export();
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  fs.writeFileSync(dbPath, Buffer.from(data));
+  // Write then rename, so a crash mid-write never leaves a half-written members file.
+  const tmpPath = `${dbPath}.tmp`;
+  fs.writeFileSync(tmpPath, Buffer.from(data));
+  fs.renameSync(tmpPath, dbPath);
 }
 
 function run(sql, params = []) {
@@ -196,7 +199,11 @@ export function deleteSession(token) {
   run("DELETE FROM sessions WHERE token = ?", [token]);
 }
 
+let lastPruneAt = 0;
 export function pruneExpiredSessions() {
+  // Every run rewrites the whole DB file, so prune at most hourly instead of per request.
+  if (Date.now() - lastPruneAt < 3_600_000) return;
+  lastPruneAt = Date.now();
   run("DELETE FROM sessions WHERE expires_at < ?", [new Date().toISOString()]);
 }
 
