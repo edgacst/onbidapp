@@ -1,0 +1,22 @@
+{
+  "name": "에드가 통합 경매",
+  "short_name": "에드가경매",
+  "description": "법원경매와 온비드 공매를 한 계정으로 이용하는 통합 경매 서비스",
+  "start_url": "/onbid/",
+  "scope": "/onbid/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0b4eb7",
+  "icons": [
+    {
+      "src": "/onbid/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/onbid/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

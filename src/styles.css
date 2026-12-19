@@ -285,6 +285,26 @@ a {
   background: #e1f0fa;
 }
 
+.unified-auth-card {
+  align-items: center;
+  text-align: center;
+}
+
+.unified-auth-card > svg {
+  color: #1f6f62;
+}
+
+.unified-auth-card p {
+  margin: 0 0 6px;
+  color: #697784;
+  line-height: 1.65;
+}
+
+.unified-auth-card a {
+  width: 100%;
+  text-decoration: none;
+}
+
 .plain-action,
 .user-chip {
   min-height: 42px;
@@ -2531,7 +2551,7 @@ a {
 .featured-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .featured-list article {
@@ -2540,6 +2560,8 @@ a {
   overflow: hidden;
   background: #fbfcfd;
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
   transition:
     transform 0.16s ease,
     box-shadow 0.16s ease;
@@ -2552,8 +2574,9 @@ a {
 
 .featured-list img,
 .featured-empty {
+  display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 150px;
   object-fit: cover;
   background: #eef3f6;
 }
@@ -2565,25 +2588,48 @@ a {
   font-weight: 800;
 }
 
-.featured-list article > div {
-  padding: 13px;
+.featured-list article > div:not(.featured-empty) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 10px 12px;
+}
+
+.featured-list article > div > h3,
+.featured-list article > div > p,
+.featured-list article > div > .featured-meta {
+  align-self: stretch;
+}
+
+.featured-list .status {
+  padding: 3px 7px;
+  font-size: 11px;
 }
 
 .featured-list h3 {
-  margin: 8px 0 7px;
-  font-size: 16px;
+  margin: 6px 0 4px;
+  font-size: 14px;
   line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .featured-list p {
-  display: flex;
-  align-items: flex-start;
-  gap: 5px;
-  min-height: 38px;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   color: #647381;
-  font-size: 13px;
-  line-height: 1.35;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.featured-list p svg {
+  margin-right: 3px;
+  vertical-align: -2px;
 }
 
 .featured-meta {
@@ -2591,10 +2637,11 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  margin-top: auto;
 }
 
 .featured-meta strong {
-  font-size: 18px;
+  font-size: 16px;
   color: #142535;
 }
 
@@ -2603,8 +2650,8 @@ a {
   border-radius: 999px;
   background: #fff0df;
   color: #925200;
-  padding: 5px 8px;
-  font-size: 12px;
+  padding: 3px 7px;
+  font-size: 11px;
   font-weight: 800;
 }
 

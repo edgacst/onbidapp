@@ -5,10 +5,13 @@ import {
   authLogout,
   authMe,
   authSignup,
+  fetchBoard,
   fetchMembers,
   getAuthToken,
   patchMember,
+  postBoard,
   removeMember,
+  SERVER_BOARD,
   setAuthToken,
 } from "./auth-api.js";
 import {
@@ -53,6 +56,7 @@ import { resolveApiUrl } from "./api-origin.js";
 import "./styles.css";
 
 const API_BASE = resolveApiUrl("/onbid-api");
+const APP_BASE_URL = String(import.meta.env.BASE_URL || "/");
 const ONBID_LIST_PATH = "/B010003/OnbidRlstListSrvc2/getRlstCltrList2";
 const ONBID_DETAIL_PATH = "/B010003/OnbidRlstDtlSrvc2/getRlstDtlInf2";
 const ONBID_CAR_LIST_PATH = "/B010003/OnbidCarListSrvc2/getCarCltrList2";
@@ -61,7 +65,8 @@ const ONBID_MOVABLE_LIST_PATH = "/B010003/OnbidMvastListSrvc2/getMvastCltrList2"
 const ONBID_MOVABLE_DETAIL_PATH = "/B010003/OnbidMvastDtlSrvc2/getMvastDtlInf2";
 const ONBID_RESULT_LIST_PATH = "/B010003/OnbidCltrBidRsltListSrvc2/getCltrBidRsltList2";
 const ONBID_RESULT_DETAIL_PATH = "/B010003/OnbidCltrBidRsltDtlSrvc2/getCltrBidRsltDtl2";
-const COURT_AUCTION_URL = "https://edgar-court-auction.freecompr20.chatgpt.site/";
+const COURT_AUCTION_URL = String(import.meta.env.VITE_COURT_AUCTION_URL || "/");
+const UNIFIED_AUTH = import.meta.env.VITE_UNIFIED_AUTH === "true";
 const PAGE_SIZE = 30;
 const APP_BUILD = typeof __APP_BUILD__ !== "undefined" ? __APP_BUILD__ : "dev";
 const APP_BUILD_STORAGE_KEY = "auctionAppBuild";
@@ -179,9 +184,9 @@ const assetTypeSearchTitle = {
 };
 
 const homeAssetTypes = [
-  { label: "부동산", value: "realty", icon: Building2, image: "/images/asset-realty.png" },
-  { label: "동산", value: "movable", icon: Landmark, image: "/images/asset-movable.png" },
-  { label: "차량", value: "car", icon: WalletCards, image: "/images/asset-car.png" },
+  { label: "부동산", value: "realty", icon: Building2, image: `${APP_BASE_URL}images/asset-realty.webp` },
+  { label: "동산", value: "movable", icon: Landmark, image: `${APP_BASE_URL}images/asset-movable.webp` },
+  { label: "차량", value: "car", icon: WalletCards, image: `${APP_BASE_URL}images/asset-car.webp` },
 ];
 
 const homeDispositions = [
@@ -269,7 +274,7 @@ function parseRegionFromKeyword(keyword) {
   };
 }
 
-const appViews = ["home", "search", "watch", "map", "board", "notice", "privacy", "terms", "admin", "login", "signup", "mypage", "detail"];
+const appViews = ["home", "search", "watch", "map", "board", "notice", "privacy", "terms", "detail"];
 
 const defaultNotices = [
   {
@@ -3788,6 +3793,7 @@ function getQuestionComments(question) {
 }
 
 function isAdminQuestionComment(comment) {
+  if (typeof comment?.admin === "boolean") return comment.admin;
   const author = String(comment?.author || "");
   return ["관리자", "공매도우미", "에드가공매", "freecompr20"].some((name) => author.includes(name));
 }
@@ -3817,6 +3823,7 @@ function getCurrentAuthor(member) {
 }
 
 function isOwnComment(comment, currentAuthor) {
+  if (typeof comment?.mine === "boolean") return comment.mine;
   return String(comment?.author || "비회원") === currentAuthor;
 }
 
@@ -4004,6 +4011,7 @@ function App() {
   const [editCommentDraft, setEditCommentDraft] = useState("");
   const [questionForm, setQuestionForm] = useState({ title: "", body: "", category: "물건검토" });
   const [notices, setNotices] = useState(() => {
+    if (SERVER_BOARD) return [];
     try {
       const stored = JSON.parse(localStorage.getItem("auctionNotices") || "[]");
       if (stored.length) return stored;
@@ -4019,6 +4027,7 @@ function App() {
     () => typeof window !== "undefined" && window.matchMedia("(min-width: 961px)").matches,
   );
   const [questions, setQuestions] = useState(() => {
+    if (SERVER_BOARD) return [];
     try {
       const stored = JSON.parse(localStorage.getItem("auctionQuestions") || "[]");
       if (stored.length) return stored;
@@ -4409,12 +4418,42 @@ function App() {
   }, [saved]);
 
   useEffect(() => {
+    if (SERVER_BOARD) return;
     localStorage.setItem("auctionQuestions", JSON.stringify(questions.map(withQuestionStatus)));
   }, [questions]);
 
   useEffect(() => {
+    if (SERVER_BOARD) return;
     localStorage.setItem("auctionNotices", JSON.stringify(notices));
   }, [notices]);
+
+  useEffect(() => {
+    if (!SERVER_BOARD) return undefined;
+    let cancelled = false;
+    fetchBoard()
+      .then((payload) => {
+        if (!cancelled) applyBoard(payload);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [member?.id]);
+
+  function applyBoard(payload) {
+    setNotices(Array.isArray(payload?.notices) ? payload.notices : []);
+    setQuestions(Array.isArray(payload?.questions) ? payload.questions : []);
+  }
+
+  async function sendBoard(body) {
+    try {
+      applyBoard(await postBoard(body));
+      return true;
+    } catch (error) {
+      showToast(error?.message || "게시판 요청에 실패했습니다.", "error");
+      return false;
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -4694,11 +4733,7 @@ function App() {
   }
 
   function ensureSearchAllowed() {
-    if (member) return true;
-    showToast("로그인 후 무료 사용할 수 있습니다.", "error");
-    pushAppHistory("login");
-    setView("login");
-    return false;
+    return true;
   }
 
   function openAssetTypeSearch(nextType) {
@@ -4791,6 +4826,14 @@ function App() {
   }
 
   function openView(nextView) {
+    if (["login", "signup", "mypage"].includes(nextView)) {
+      window.location.assign("/account");
+      return;
+    }
+    if (nextView === "admin") {
+      window.location.assign("/admin");
+      return;
+    }
     if (["search", "watch", "map", "detail"].includes(nextView) && !ensureSearchAllowed()) return;
     if (view === "detail" && nextView === "search") {
       closeDetail();
@@ -5018,6 +5061,10 @@ function App() {
   }
 
   function openAdminDashboard() {
+    if (UNIFIED_AUTH) {
+      window.location.assign("/admin");
+      return;
+    }
     if (!isAdminMember(member)) {
       openView("login");
       return;
@@ -5040,12 +5087,16 @@ function App() {
     setNoticeForm({ title: "", body: "", pinned: false });
   }
 
-  function submitNotice(event) {
+  async function submitNotice(event) {
     event.preventDefault();
     if (!isAdminMember(member)) return;
     const title = noticeForm.title.trim();
     const body = noticeForm.body.trim();
     if (!title || !body) return;
+    if (SERVER_BOARD) {
+      if (await sendBoard({ action: "notice", title, body, pinned: Boolean(noticeForm.pinned) })) closeNoticeWrite();
+      return;
+    }
     setNotices((current) => [
       {
         id: `notice-${Date.now()}`,
@@ -5062,7 +5113,8 @@ function App() {
 
   function deleteNotice(noticeId) {
     if (!isAdminMember(member)) return;
-    setNotices((current) => current.filter((notice) => notice.id !== noticeId));
+    if (SERVER_BOARD) void sendBoard({ action: "delete-notice", id: noticeId });
+    else setNotices((current) => current.filter((notice) => notice.id !== noticeId));
     if (openNoticeId === noticeId) setOpenNoticeId("");
   }
 
@@ -5120,10 +5172,14 @@ function App() {
     setEditCommentDraft("");
   }
 
-  function saveCommentEdit(event, questionId) {
+  async function saveCommentEdit(event, questionId) {
     event.preventDefault();
     const body = editCommentDraft.trim();
     if (!body || editingComment.questionId !== questionId || !editingComment.commentId) return;
+    if (SERVER_BOARD) {
+      if (await sendBoard({ action: "edit-comment", commentId: editingComment.commentId, body })) cancelCommentEdit();
+      return;
+    }
     setQuestions((current) => current.map((question) => {
       if (question.id !== questionId) return question;
       const comments = getQuestionComments(question).map((comment) => (
@@ -5146,6 +5202,10 @@ function App() {
       cancelCommentEdit();
     }
 
+    if (SERVER_BOARD) {
+      void sendBoard({ action: "delete-comment", commentId });
+      return;
+    }
     setQuestions((current) => current.map((item) => {
       if (item.id !== questionId) return item;
       const comments = getQuestionComments(item).filter((comment) => !removeIds.has(comment.id));
@@ -5157,11 +5217,15 @@ function App() {
     }));
   }
 
-  function submitComment(event, questionId) {
+  async function submitComment(event, questionId) {
     event.preventDefault();
     const body = commentDraft.trim();
     if (!body) return;
     const parentId = replyingTo.questionId === questionId && replyingTo.parentId ? replyingTo.parentId : null;
+    if (SERVER_BOARD) {
+      if (await sendBoard({ action: "comment", questionId, parentId, body })) cancelCommentReply();
+      return;
+    }
     setQuestions((current) => current.map((question) => {
       if (question.id !== questionId) return question;
       const comments = [
@@ -5182,12 +5246,14 @@ function App() {
     cancelCommentReply();
   }
 
-  function submitQuestion(event) {
+  async function submitQuestion(event) {
     event.preventDefault();
     const title = questionForm.title.trim();
     const body = questionForm.body.trim();
     if (!title || !body) return;
-    setQuestions((current) => [
+    if (SERVER_BOARD) {
+      if (!(await sendBoard({ action: "question", title, body, category: questionForm.category }))) return;
+    } else setQuestions((current) => [
       {
         id: `q-${Date.now()}`,
         number: Math.max(0, ...current.map((question) => Number(question.number || 0))) + 1,
@@ -5213,7 +5279,7 @@ function App() {
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">
-            <img src="/icons/icon-192.png" alt="" width={40} height={40} />
+            <img src={`${APP_BASE_URL}icons/icon-192.png`} alt="" width={40} height={40} />
           </span>
           <div>
             <strong>에드가공매</strong>
@@ -5228,14 +5294,10 @@ function App() {
           <button className={`nav-mobile ${view === "map" ? "active" : ""}`} onClick={() => openView("map")}><MapIcon size={18} /> 지도</button>
           <button className={view === "board" ? "active" : ""} onClick={() => openView("board")}><MessageCircleQuestion size={18} /> 질문</button>
           <button className={view === "notice" ? "active" : ""} onClick={openNoticeBoard}><Bell size={18} /> 공지</button>
-          {isAdminMember(member) && (
-            <button className={view === "admin" ? "active" : ""} onClick={openAdminDashboard}><LayoutDashboard size={18} /> 관리자</button>
-          )}
-          <button className={`nav-mobile ${view === "mypage" || view === "login" || view === "signup" ? "active" : ""}`} onClick={() => openView(member ? "mypage" : "login")}><User size={18} /> 내정보</button>
         </nav>
       </aside>
 
-      <section className={`workspace${view === "detail" ? " workspace--detail" : ""}${view === "mypage" ? " workspace--mypage" : ""}`}>
+      <section className={`workspace${view === "detail" ? " workspace--detail" : ""}`}>
         <header className="topbar">
           <div>
             <h1>
@@ -5248,10 +5310,6 @@ function App() {
               {view === "notice" && "공지사항"}
               {view === "privacy" && "개인정보처리방침"}
               {view === "terms" && "이용약관"}
-              {view === "admin" && "관리자 대시보드"}
-              {view === "login" && "로그인"}
-              {view === "signup" && "회원가입"}
-              {view === "mypage" && "마이페이지"}
             </h1>
             <p>
               {view === "home" && "오늘 볼 물건과 검토 흐름을 빠르게 시작합니다."}
@@ -5263,24 +5321,12 @@ function App() {
               {view === "notice" && "서비스 안내와 변경사항을 확인합니다."}
               {view === "privacy" && "에드가공매의 개인정보 처리 기준을 확인합니다."}
               {view === "terms" && "에드가공매 서비스 이용 조건을 확인합니다."}
-              {view === "admin" && "공지와 질문 현황을 관리합니다."}
-              {view === "login" && "내 관심 물건과 질문 이력을 이어서 관리합니다."}
-              {view === "signup" && "에드가공매 회원 정보를 만듭니다."}
-              {view === "mypage" && "관심 물건, 질문, 계정 정보를 한곳에서 확인합니다."}
             </p>
           </div>
           <div className="top-actions">
             <a className="court-auction-entry" href={COURT_AUCTION_URL}>
               <Gavel size={16} /> 법원경매 <ExternalLink size={13} aria-hidden="true" />
             </a>
-            {member ? (
-              <button className="user-chip" onClick={() => openView("mypage")}><User size={16} /> {member.name}</button>
-            ) : (
-              <>
-                <button className="plain-action" onClick={() => openView("login")}>로그인</button>
-                <button className="user-chip signup-action" onClick={() => openView("signup")}><UserPlus size={16} /> 회원가입</button>
-              </>
-            )}
             <button className="icon-button" aria-label="새로고침" onClick={() => { if (ensureSearchAllowed()) loadLots(); }}>
               {loading ? <Loader2 className="spin" size={20} /> : <RefreshCw size={20} />}
             </button>
@@ -5375,18 +5421,16 @@ function App() {
 
               <aside className="home-my-panel">
                 <div className="home-visual">
-                  <img src="/images/auction-home-visual.png" alt="공매 물건과 지도 검색 이미지" />
+                  <img src={`${APP_BASE_URL}images/auction-home-visual.webp`} alt="공매 물건과 지도 검색 이미지" loading="lazy" decoding="async" />
                 </div>
-                <h2><User size={22} /> 나의 공매</h2>
-                <p>{member ? `${member.name}님의 관심 물건과 질문을 확인하세요.` : "로그인 후 나의 입찰정보를 확인해보세요."}</p>
+                <h2><Heart size={22} /> 공매 검토함</h2>
+                <p>관심 물건과 질문을 이 기기에서 바로 확인할 수 있습니다.</p>
                 <div className="my-panel-stats">
                   <div><span>관심물건</span><strong>{saved.length}</strong></div>
                   <div><span>질문</span><strong>{questions.length}</strong></div>
                 </div>
-                <button className="primary-action" onClick={() => openView(member ? "mypage" : "login")}>
-                  {member ? "마이페이지" : "로그인"}
-                </button>
-                {!member && <button className="secondary-action" onClick={() => openView("signup")}>회원가입</button>}
+                <button className="primary-action" onClick={() => openView("watch")}>관심물건 보기</button>
+                <a className="secondary-action" href="/account">회원정보는 경매 메인에서 관리</a>
               </aside>
             </section>
 
@@ -5897,7 +5941,17 @@ function App() {
               </>
             )}
           </section>
-        ) : view === "login" || view === "signup" ? (
+        ) : view === "login" || view === "signup" ? UNIFIED_AUTH ? (
+          <section className="service-page narrow">
+            <div className="service-card auth-form unified-auth-card">
+              <ShieldAlert size={34} aria-hidden="true" />
+              <h2>회원정보 관리</h2>
+              <p>회원정보와 계정 기능은 에드가 경매 메인에서 관리합니다.</p>
+              <a className="primary-action" href="/account">내 회원정보 열기</a>
+              <a className="secondary-action" href="/">법원경매 홈으로</a>
+            </div>
+          </section>
+        ) : (
           <section className="service-page narrow">
             <form className="service-card auth-form" onSubmit={submitAuth}>
               <h2>{view === "signup" ? "회원가입" : "로그인"}</h2>

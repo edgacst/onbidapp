@@ -16,6 +16,7 @@ try {
     ".env.local",
     "src",
     "public",
+    "public-embedded",
   ];
 
   console.log(`Preparing build workspace: ${buildRoot}`);

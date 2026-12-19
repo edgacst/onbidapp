@@ -8,12 +8,14 @@ export default defineConfig(({ mode }) => {
   const ngrokHost = useNgrok ? env.NGROK_HOST || "" : "";
 
   return {
+    base: process.env.VITE_APP_BASE || env.VITE_APP_BASE || "/",
+    publicDir: process.env.VITE_EMBEDDED_BUILD === "true" ? "public-embedded" : "public",
     plugins: [react()],
     define: {
       __APP_BUILD__: JSON.stringify(process.env.VITE_APP_BUILD || env.VITE_APP_BUILD || "dev"),
     },
     build: {
-      minify: false,
+      minify: process.env.VITE_EMBEDDED_BUILD === "true" ? "esbuild" : false,
     },
     server: {
       host: true,
